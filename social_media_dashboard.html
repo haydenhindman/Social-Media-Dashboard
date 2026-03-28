@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Social Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--font-sans,system-ui);background:var(--color-background-tertiary,#f5f5f3);color:var(--color-text-primary,#1a1a18);min-height:100vh}
+  .shell{display:flex;min-height:100vh}
+  .sidebar{width:220px;background:var(--color-background-primary,#fff);border-right:0.5px solid var(--color-border-tertiary,rgba(0,0,0,.12));padding:20px 0;display:flex;flex-direction:column;flex-shrink:0}
+  .logo{padding:0 20px 24px;font-weight:500;font-size:15px;color:var(--color-text-primary)}
+  .logo span{display:block;font-size:11px;color:var(--color-text-secondary,#6b6b66);font-weight:400;margin-top:2px}
+  .nav-section{padding:0 12px;margin-bottom:8px}
+  .nav-label{font-size:10px;color:var(--color-text-tertiary,#9c9a92);text-transform:uppercase;letter-spacing:.06em;padding:0 8px;margin-bottom:4px}
+  .nav-item{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;font-size:13px;color:var(--color-text-secondary);cursor:pointer;transition:background .15s;border:none;background:none;width:100%;text-align:left}
+  .nav-item:hover{background:var(--color-background-secondary,#f1efe8)}
+  .nav-item.active{background:var(--color-background-secondary);color:var(--color-text-primary);font-weight:500}
+  .nav-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .main{flex:1;overflow:auto;padding:28px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+  .page-title{font-size:18px;font-weight:500}
+  .page-sub{font-size:13px;color:var(--color-text-secondary);margin-top:2px}
+  .topbar-right{display:flex;align-items:center;gap:10px}
+  .date-range{font-size:12px;color:var(--color-text-secondary);border:0.5px solid var(--color-border-secondary,rgba(0,0,0,.25));border-radius:6px;padding:5px 10px;background:var(--color-background-primary);cursor:pointer}
+  .export-btn{font-size:12px;border:0.5px solid var(--color-border-secondary);border-radius:6px;padding:5px 12px;background:var(--color-background-primary);cursor:pointer;color:var(--color-text-primary)}
+  .metrics-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
+  .metric-card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:10px;padding:16px}
+  .metric-label{font-size:11px;color:var(--color-text-secondary);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em}
+  .metric-value{font-size:22px;font-weight:500;line-height:1}
+  .metric-change{font-size:12px;margin-top:5px}
+  .pos{color:#1D9E75}.neg{color:#D85A30}
+  .platform-badge{display:inline-block;font-size:10px;padding:2px 6px;border-radius:4px;margin-top:6px;font-weight:500}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+  .row3{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;margin-bottom:16px}
+  .card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:10px;padding:18px}
+  .card-title{font-size:13px;font-weight:500;margin-bottom:4px}
+  .card-sub{font-size:11px;color:var(--color-text-secondary);margin-bottom:14px}
+  .chart-wrap{position:relative}
+  .platform-list{display:flex;flex-direction:column;gap:10px}
+  .platform-row{display:flex;align-items:center;gap:10px}
+  .plat-name{font-size:13px;width:80px;flex-shrink:0}
+  .plat-bar-track{flex:1;height:6px;background:var(--color-background-secondary,#f1efe8);border-radius:3px;overflow:hidden}
+  .plat-bar{height:100%;border-radius:3px;transition:width .8s ease}
+  .plat-val{font-size:12px;color:var(--color-text-secondary);width:40px;text-align:right}
+  .top-posts{display:flex;flex-direction:column;gap:8px}
+  .post-row{display:flex;align-items:center;gap:10px;padding:8px;background:var(--color-background-secondary);border-radius:7px}
+  .post-thumb{width:36px;height:36px;border-radius:5px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px}
+  .post-info{flex:1;min-width:0}
+  .post-title{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .post-meta{font-size:11px;color:var(--color-text-secondary);margin-top:1px}
+  .post-stat{font-size:12px;font-weight:500;text-align:right;flex-shrink:0}
+  .ai-insights{display:flex;flex-direction:column;gap:8px}
+  .insight-item{padding:10px 12px;border-radius:7px;font-size:12px;line-height:1.5;border-left:3px solid}
+  .insight-win{background:var(--color-background-success,#EAF3DE);border-color:#1D9E75;color:var(--color-text-success,#3B6D11)}
+  .insight-warn{background:var(--color-background-warning,#FAEEDA);border-color:#BA7517;color:var(--color-text-warning,#633806)}
+  .insight-info{background:var(--color-background-info,#E6F1FB);border-color:#185FA5;color:var(--color-text-info,#0C447C)}
+  .alert-row{display:flex;align-items:flex-start;gap:10px;padding:10px;border-radius:7px;margin-bottom:8px}
+  .alert-viral{background:var(--color-background-success,#EAF3DE)}
+  .alert-drop{background:var(--color-background-warning,#FAEEDA)}
+  .alert-icon{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  .alert-text{font-size:12px;line-height:1.5}
+  .alert-time{font-size:10px;color:var(--color-text-secondary)}
+  .tabs{display:flex;gap:2px;margin-bottom:14px;border-bottom:0.5px solid var(--color-border-tertiary)}
+  .tab{font-size:12px;padding:6px 12px;border:none;background:none;cursor:pointer;color:var(--color-text-secondary);border-bottom:2px solid transparent;margin-bottom:-1px;transition:color .15s}
+  .tab.active{color:var(--color-text-primary);border-bottom-color:var(--color-text-primary);font-weight:500}
+  .sparkline-row{display:flex;gap:6px;align-items:flex-end;height:32px;margin-top:4px}
+  .spark-bar{background:var(--color-background-info,#E6F1FB);border-radius:2px;flex:1;transition:height .4s}
+  .viral-badge{font-size:9px;background:#EAF3DE;color:#0F6E56;padding:2px 5px;border-radius:3px;font-weight:500;margin-left:4px}
+  .section-header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+  .see-all{font-size:11px;color:var(--color-text-secondary);cursor:pointer;background:none;border:none}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="logo">Social Analytics<span>Last 30 days</span></div>
+    <div class="nav-section">
+      <div class="nav-label">Overview</div>
+      <button class="nav-item active" onclick="setPage('overview',this)">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="6" height="6" rx="1.5" fill="currentColor"/><rect x="9" y="1" width="6" height="6" rx="1.5" fill="currentColor"/><rect x="1" y="9" width="6" height="6" rx="1.5" fill="currentColor"/><rect x="9" y="9" width="6" height="6" rx="1.5" fill="currentColor"/></svg>
+        Dashboard
+      </button>
+      <button class="nav-item" onclick="setPage('content',this)">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="14" height="3" rx="1.5" fill="currentColor"/><rect x="1" y="6.5" width="9" height="3" rx="1.5" fill="currentColor"/><rect x="1" y="12" width="11" height="3" rx="1.5" fill="currentColor"/></svg>
+        Content
+      </button>
+      <button class="nav-item" onclick="setPage('growth',this)">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M1 12L5 7l3 3 3-4 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Growth
+      </button>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Platforms</div>
+      <button class="nav-item"><span class="nav-dot" style="background:#E1306C"></span>Instagram</button>
+      <button class="nav-item"><span class="nav-dot" style="background:#000"></span>TikTok</button>
+      <button class="nav-item"><span class="nav-dot" style="background:#0077B5"></span>LinkedIn</button>
+      <button class="nav-item"><span class="nav-dot" style="background:#1DA1F2"></span>X / Twitter</button>
+      <button class="nav-item"><span class="nav-dot" style="background:#FF0000"></span>YouTube</button>
+    </div>
+    <div style="margin-top:auto;padding:12px 20px;font-size:11px;color:var(--color-text-tertiary)">
+      Mock data · Connect APIs →
+    </div>
+  </aside>
+
+  <main class="main" id="main-area">
+    <!-- OVERVIEW PAGE -->
+    <div id="page-overview">
+      <div class="topbar">
+        <div>
+          <div class="page-title">Dashboard</div>
+          <div class="page-sub">Your social media at a glance</div>
+        </div>
+        <div class="topbar-right">
+          <select class="date-range" onchange="updateRange(this.value)">
+            <option value="7">Last 7 days</option>
+            <option value="30" selected>Last 30 days</option>
+            <option value="90">Last 90 days</option>
+          </select>
+          <button class="export-btn" onclick="exportCSV()">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">Total followers</div>
+          <div class="metric-value" id="m-followers">284,920</div>
+          <div class="metric-change pos">↑ 3.2% this month</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Avg engagement rate</div>
+          <div class="metric-value" id="m-eng">4.7%</div>
+          <div class="metric-change pos">↑ 0.8pp vs last month</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Total impressions</div>
+          <div class="metric-value" id="m-imp">1.24M</div>
+          <div class="metric-change pos">↑ 12.1% this month</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Top platform</div>
+          <div class="metric-value" style="font-size:16px;margin-top:4px">TikTok</div>
+          <div class="metric-change" style="margin-top:4px">
+            <span class="platform-badge" style="background:#f0f0f0;color:#333">6.8% engagement</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="row3">
+        <div class="card">
+          <div class="card-title">Follower growth over time</div>
+          <div class="card-sub">All platforms combined</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="growthChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Platform breakdown</div>
+          <div class="card-sub">Followers by platform</div>
+          <div class="chart-wrap" style="height:180px"><canvas id="platformPie"></canvas></div>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="card">
+          <div class="card-title">Engagement rate by platform</div>
+          <div class="card-sub">This month vs last month</div>
+          <div class="platform-list" style="margin-top:4px">
+            <div class="platform-row"><span class="plat-name">TikTok</span><div class="plat-bar-track"><div class="plat-bar" style="width:68%;background:#000;opacity:.8"></div></div><span class="plat-val">6.8%</span></div>
+            <div class="platform-row"><span class="plat-name">Instagram</span><div class="plat-bar-track"><div class="plat-bar" style="width:48%;background:#E1306C"></div></div><span class="plat-val">4.8%</span></div>
+            <div class="platform-row"><span class="plat-name">YouTube</span><div class="plat-bar-track"><div class="plat-bar" style="width:42%;background:#FF0000"></div></div><span class="plat-val">4.2%</span></div>
+            <div class="platform-row"><span class="plat-name">LinkedIn</span><div class="plat-bar-track"><div class="plat-bar" style="width:30%;background:#0077B5"></div></div><span class="plat-val">3.0%</span></div>
+            <div class="platform-row"><span class="plat-name">X / Twitter</span><div class="plat-bar-track"><div class="plat-bar" style="width:18%;background:#1DA1F2"></div></div><span class="plat-val">1.8%</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Alerts</div>
+          <div class="card-sub">Recent performance signals</div>
+          <div class="alert-row alert-viral">
+            <div class="alert-icon" style="background:#C0DD97">🚀</div>
+            <div><div class="alert-text"><strong>Viral post detected</strong> — Your TikTok "Morning routine" reel hit 48K views in 6 hrs (8× avg)</div><div class="alert-time">2 hours ago</div></div>
+          </div>
+          <div class="alert-row alert-viral">
+            <div class="alert-icon" style="background:#C0DD97">⭐</div>
+            <div><div class="alert-text"><strong>Top performer</strong> — Instagram carousel on "5 productivity hacks" reached 12K saves</div><div class="alert-time">Yesterday</div></div>
+          </div>
+          <div class="alert-row alert-drop">
+            <div class="alert-icon" style="background:#FAC775">📉</div>
+            <div><div class="alert-text"><strong>Engagement dip</strong> — LinkedIn posts down 22% this week. Try posting Tue–Thu 9–11am</div><div class="alert-time">Today</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-header">
+          <div><div class="card-title">AI insights & recommendations</div><div class="card-sub">Generated from your last 30 days of data</div></div>
+        </div>
+        <div class="ai-insights">
+          <div class="insight-item insight-win">🎯 <strong>What's working:</strong> Short-form videos (under 60s) are generating 3.4× more engagement than static images across all platforms. Your TikTok and Instagram Reels are your fastest-growing content type.</div>
+          <div class="insight-item insight-warn">⚠️ <strong>Underperforming:</strong> Text-only posts on X/Twitter have dropped 40% in reach since March. Consider adding visuals or short video clips to every post.</div>
+          <div class="insight-item insight-info">💡 <strong>Best posting times:</strong> Your audience is most active Mon–Wed 7–9am and 6–8pm EST. Posts during these windows get 2.1× more impressions within the first hour.</div>
+          <div class="insight-item insight-win">📈 <strong>Content idea:</strong> "Behind the scenes" and "how it's made" content has 67% higher save rates on your Instagram. Consider a weekly BTS series.</div>
+          <div class="insight-item insight-info">🔗 <strong>Platform advice:</strong> LinkedIn is underutilized — posting 3x/week (vs your current 1x) could add ~800 followers/month based on your industry benchmarks.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTENT PAGE -->
+    <div id="page-content" style="display:none">
+      <div class="topbar">
+        <div><div class="page-title">Content performance</div><div class="page-sub">Your top posts this period</div></div>
+      </div>
+      <div class="row2">
+        <div class="card">
+          <div class="card-title">Top posts by engagement</div>
+          <div class="card-sub">Sorted by total interactions</div>
+          <div class="top-posts">
+            <div class="post-row">
+              <div class="post-thumb" style="background:#f0f0ee">🎬</div>
+              <div class="post-info"><div class="post-title">Morning routine that changed my life <span class="viral-badge">VIRAL</span></div><div class="post-meta">TikTok · Video · 3 days ago</div></div>
+              <div class="post-stat" style="color:#1D9E75">48.2K</div>
+            </div>
+            <div class="post-row">
+              <div class="post-thumb" style="background:#f0f0ee">🖼️</div>
+              <div class="post-info"><div class="post-title">5 productivity hacks that actually work</div><div class="post-meta">Instagram · Carousel · 5 days ago</div></div>
+              <div class="post-stat">12.1K</div>
+            </div>
+            <div class="post-row">
+              <div class="post-thumb" style="background:#f0f0ee">📹</div>
+              <div class="post-info"><div class="post-title">How I built my newsletter to 50K</div><div class="post-meta">YouTube · Video · 1 week ago</div></div>
+              <div class="post-stat">9.4K</div>
+            </div>
+            <div class="post-row">
+              <div class="post-thumb" style="background:#f0f0ee">📝</div>
+              <div class="post-info"><div class="post-title">The underrated skill nobody talks about</div><div class="post-meta">LinkedIn · Article · 8 days ago</div></div>
+              <div class="post-stat">7.8K</div>
+            </div>
+            <div class="post-row">
+              <div class="post-thumb" style="background:#f0f0ee">🎬</div>
+              <div class="post-info"><div class="post-title">Day in my life: remote work edition</div><div class="post-meta">Instagram · Reel · 10 days ago</div></div>
+              <div class="post-stat">6.5K</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Post type performance</div>
+          <div class="card-sub">Average engagement by format</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="typeChart"></canvas></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:0">
+        <div class="card-title">Posting time vs performance</div>
+        <div class="card-sub">Avg engagement by hour of day (your timezone)</div>
+        <div class="chart-wrap" style="height:160px"><canvas id="timeChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- GROWTH PAGE -->
+    <div id="page-growth" style="display:none">
+      <div class="topbar">
+        <div><div class="page-title">Growth analytics</div><div class="page-sub">Follower trends & platform comparison</div></div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-title">Platform growth comparison</div>
+        <div class="card-sub">Monthly follower change (%) — who's growing fastest?</div>
+        <div class="chart-wrap" style="height:220px"><canvas id="growthCompare"></canvas></div>
+      </div>
+      <div class="row2">
+        <div class="card">
+          <div class="card-title">Follower milestones & spikes</div>
+          <div class="card-sub">What caused growth events</div>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
+            <div style="padding:10px;background:var(--color-background-secondary);border-radius:7px;font-size:12px">
+              <div style="font-weight:500;margin-bottom:3px">📌 Mar 18 — +4,200 followers in 24h</div>
+              <div style="color:var(--color-text-secondary)">TikTok viral post "morning routine" triggered cross-platform discovery. Instagram +820, YouTube +340.</div>
+            </div>
+            <div style="padding:10px;background:var(--color-background-secondary);border-radius:7px;font-size:12px">
+              <div style="font-weight:500;margin-bottom:3px">📌 Mar 8 — +1,800 followers</div>
+              <div style="color:var(--color-text-secondary)">LinkedIn article featured in weekly digest newsletter with 120K subscribers. LinkedIn +1,200, X +600.</div>
+            </div>
+            <div style="padding:10px;background:var(--color-background-secondary);border-radius:7px;font-size:12px">
+              <div style="font-weight:500;margin-bottom:3px">📌 Feb 28 — +950 followers</div>
+              <div style="color:var(--color-text-secondary)">Collaborated with @CreatorX (220K followers). Instagram +650, TikTok +300.</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Weekly growth rate</div>
+          <div class="card-sub">Net new followers per week</div>
+          <div class="chart-wrap" style="height:180px"><canvas id="weeklyGrowth"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+const textCol = isDark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.45)';
+const gridCol = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+const fontFam = 'system-ui, -apple-system, sans-serif';
+
+Chart.defaults.font.family = fontFam;
+Chart.defaults.font.size = 11;
+Chart.defaults.color = textCol;
+
+function baseOpts(title) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: isDark ? '#2c2c2a' : '#fff',
+        titleColor: isDark ? '#f1efe8' : '#1a1a18',
+        bodyColor: isDark ? '#b4b2a9' : '#5f5e5a',
+        borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)',
+        borderWidth: 0.5,
+        padding: 8,
+        cornerRadius: 6,
+      }
+    },
+    scales: {
+      x: { grid: { color: gridCol }, ticks: { color: textCol } },
+      y: { grid: { color: gridCol }, ticks: { color: textCol } }
+    }
+  };
+}
+
+const months = ['Jan','Feb','Mar'];
+const days30 = Array.from({length:30},(_,i)=>{const d=new Date(2026,2,i+1);return d.toLocaleDateString('en',{month:'short',day:'numeric'})});
+const days7  = days30.slice(-7);
+const days90 = Array.from({length:90},(_,i)=>{const d=new Date(2025,12,i+1);return d.toLocaleDateString('en',{month:'short',day:'numeric'})});
+
+let growthChart, weeklyChart;
+
+function makeGrowthData(range) {
+  if(range==='7') return {labels:days7, data:[281200,281800,282400,283000,283800,284300,284920]};
+  if(range==='90') return {
+    labels: Array.from({length:90},(_,i)=>{const d=new Date(2025,12,i+1);return i%15===0?d.toLocaleDateString('en',{month:'short',day:'numeric'}):'';}),
+    data: Array.from({length:90},(_,i)=>Math.round(257000+i*311+Math.random()*800))
+  };
+  return {
+    labels: days30,
+    data: Array.from({length:30},(_,i)=>Math.round(275000+i*340+Math.random()*600))
+  };
+}
+
+function initGrowthChart(range='30') {
+  const ctx = document.getElementById('growthChart');
+  if(!ctx) return;
+  const {labels,data} = makeGrowthData(range);
+  if(growthChart) growthChart.destroy();
+  growthChart = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels,
+      datasets:[{
+        data,
+        borderColor:'#378ADD',
+        backgroundColor:'rgba(55,138,221,0.08)',
+        fill:true,
+        tension:0.35,
+        pointRadius:0,
+        borderWidth:2
+      }]
+    },
+    options: baseOpts()
+  });
+}
+
+function updateRange(v) {
+  initGrowthChart(v);
+}
+
+initGrowthChart();
+
+const pieCtx = document.getElementById('platformPie');
+if(pieCtx) new Chart(pieCtx, {
+  type:'doughnut',
+  data:{
+    labels:['Instagram','TikTok','LinkedIn','X/Twitter','YouTube'],
+    datasets:[{
+      data:[98000,72000,54000,31000,29920],
+      backgroundColor:['#E1306C','#222','#0077B5','#1DA1F2','#FF0000'],
+      borderWidth:0,
+      hoverOffset:4
+    }]
+  },
+  options:{
+    responsive:true,
+    maintainAspectRatio:false,
+    cutout:'65%',
+    plugins:{
+      legend:{display:true,position:'right',labels:{font:{size:11,family:fontFam},color:textCol,boxWidth:10,padding:10}},
+      tooltip:{
+        backgroundColor:isDark?'#2c2c2a':'#fff',
+        titleColor:isDark?'#f1efe8':'#1a1a18',
+        bodyColor:isDark?'#b4b2a9':'#5f5e5a',
+        borderColor:isDark?'rgba(255,255,255,0.12)':'rgba(0,0,0,0.12)',
+        borderWidth:0.5,
+        padding:8,
+        cornerRadius:6,
+        callbacks:{label:ctx=>`${ctx.label}: ${(ctx.raw/1000).toFixed(0)}K`}
+      }
+    }
+  }
+});
+
+// Content page charts
+setTimeout(()=>{
+  const typeCtx = document.getElementById('typeChart');
+  if(typeCtx) new Chart(typeCtx, {
+    type:'bar',
+    data:{
+      labels:['Video/Reel','Carousel','Image','Article','Thread'],
+      datasets:[{
+        data:[6.8,4.9,2.8,3.2,1.9],
+        backgroundColor:['rgba(55,138,221,0.75)','rgba(29,158,117,0.75)','rgba(186,117,23,0.75)','rgba(83,74,183,0.75)','rgba(216,90,48,0.75)'],
+        borderRadius:4,
+        borderSkipped:false
+      }]
+    },
+    options:{...baseOpts(),scales:{x:{grid:{color:gridCol},ticks:{color:textCol}},y:{grid:{color:gridCol},ticks:{color:textCol,callback:v=>v+'%'},beginAtZero:true,max:10}},plugins:{...baseOpts().plugins,legend:{display:false}}}
+  });
+
+  const timeCtx = document.getElementById('timeChart');
+  if(timeCtx) {
+    const hours = ['6am','7am','8am','9am','10am','11am','12pm','1pm','2pm','3pm','4pm','5pm','6pm','7pm','8pm','9pm','10pm'];
+    const engByHour = [1.2,3.8,5.4,5.1,3.8,3.0,2.4,2.1,1.9,2.0,2.3,2.9,4.8,5.6,5.2,3.8,2.1];
+    new Chart(timeCtx, {
+      type:'bar',
+      data:{
+        labels:hours,
+        datasets:[{
+          data:engByHour,
+          backgroundColor:engByHour.map(v=>v>=4.5?'rgba(55,138,221,0.85)':v>=3.5?'rgba(55,138,221,0.5)':'rgba(55,138,221,0.2)'),
+          borderRadius:3,
+          borderSkipped:false
+        }]
+      },
+      options:{...baseOpts(),scales:{x:{grid:{display:false},ticks:{color:textCol}},y:{grid:{color:gridCol},ticks:{color:textCol,callback:v=>v+'%'},beginAtZero:true}},plugins:{...baseOpts().plugins,legend:{display:false}}}
+    });
+  }
+
+  // Growth page charts
+  const gcCtx = document.getElementById('growthCompare');
+  if(gcCtx) new Chart(gcCtx, {
+    type:'bar',
+    data:{
+      labels:['Jan','Feb','Mar'],
+      datasets:[
+        {label:'TikTok',data:[4.2,5.1,6.3],backgroundColor:'rgba(30,30,30,0.8)',borderRadius:3},
+        {label:'Instagram',data:[2.8,3.1,3.8],backgroundColor:'rgba(225,48,108,0.75)',borderRadius:3},
+        {label:'YouTube',data:[2.1,2.4,2.9],backgroundColor:'rgba(255,0,0,0.65)',borderRadius:3},
+        {label:'LinkedIn',data:[1.5,1.8,2.1],backgroundColor:'rgba(0,119,181,0.75)',borderRadius:3},
+        {label:'X',data:[0.9,0.7,0.8],backgroundColor:'rgba(29,161,242,0.65)',borderRadius:3},
+      ]
+    },
+    options:{...baseOpts(),scales:{x:{grid:{color:gridCol},ticks:{color:textCol}},y:{grid:{color:gridCol},ticks:{color:textCol,callback:v=>v+'%'},beginAtZero:true}},plugins:{...baseOpts().plugins,legend:{display:true,labels:{font:{size:11,family:fontFam},color:textCol,boxWidth:10,padding:12}}}}
+  });
+
+  const wgCtx = document.getElementById('weeklyGrowth');
+  if(wgCtx) {
+    const wkLabels = ['W1 Feb','W2 Feb','W3 Feb','W4 Feb','W1 Mar','W2 Mar','W3 Mar','W4 Mar'];
+    const wkData   = [680,820,590,1100,760,990,1840,2140];
+    new Chart(wgCtx, {
+      type:'line',
+      data:{
+        labels:wkLabels,
+        datasets:[{
+          data:wkData,
+          borderColor:'#1D9E75',
+          backgroundColor:'rgba(29,158,117,0.08)',
+          fill:true,
+          tension:0.4,
+          pointRadius:3,
+          pointBackgroundColor:'#1D9E75',
+          borderWidth:2
+        }]
+      },
+      options:{...baseOpts(),scales:{x:{grid:{color:gridCol},ticks:{color:textCol}},y:{grid:{color:gridCol},ticks:{color:textCol},beginAtZero:true}},plugins:{...baseOpts().plugins,legend:{display:false}}}
+    });
+  }
+}, 100);
+
+function setPage(id, btn) {
+  ['overview','content','growth'].forEach(p=>{
+    document.getElementById('page-'+p).style.display = p===id ? '' : 'none';
+  });
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function exportCSV() {
+  const rows = [
+    ['Platform','Followers','Engagement Rate','Impressions','Growth MoM'],
+    ['Instagram','98000','4.8%','420000','3.8%'],
+    ['TikTok','72000','6.8%','380000','6.3%'],
+    ['LinkedIn','54000','3.0%','180000','2.1%'],
+    ['X/Twitter','31000','1.8%','140000','0.8%'],
+    ['YouTube','29920','4.2%','120000','2.9%'],
+    ['TOTAL','284920','4.1%','1240000','3.2%'],
+  ];
+  const csv = rows.map(r=>r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download = 'social-analytics-export.csv';
+  a.click();
+}
+</script>
+</body>
+</html>
